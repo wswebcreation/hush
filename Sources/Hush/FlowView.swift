@@ -10,6 +10,7 @@ struct FlowView: View {
             StepIndicator(flow: model.flow)
             Group {
                 switch model.flow.step {
+                case .purpose: PurposeStep(model: model).eraseToAnyView()
                 case .transcribe: model.flow.failed ? AnyView(TranscribeFailedStep(model: model)) : AnyView(TranscribeStep(model: model))
                 case .review: ReviewStep(model: model).eraseToAnyView()
                 case .notes: NotesChoiceStep(model: model).eraseToAnyView()
@@ -19,7 +20,7 @@ struct FlowView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 600, height: 520)
         .background(Theme.background)
     }
 }
@@ -72,6 +73,52 @@ struct FlowFooter<Leading: View, Trailing: View>: View {
             }
             .padding(16)
         }
+    }
+}
+
+// MARK: 3.0
+
+/// Required before transcription: the folder is renamed to include the purpose before any file is written into it.
+struct PurposeStep: View {
+    @ObservedObject var model: FlowModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.flowPurposeTitle).font(Theme.title).foregroundStyle(Theme.textPrimary)
+                    Text("\(model.dateLine) · \(model.app.format.duration(model.recording.meta.durationSeconds))")
+                        .font(Theme.secondary).foregroundStyle(Theme.textSecondary)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField(L10n.flowPurposePlaceholder, text: $model.purpose)
+                        .textFieldStyle(.plain).font(Theme.body)
+                        .focused($focused)
+                        .onSubmit { model.submitPurpose() }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.surfaceRaised))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+                        .accessibilityLabel(L10n.flowPurposeTitle)
+                    Text(L10n.flowPurposeHint).font(Theme.secondary).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: "folder").foregroundStyle(Theme.textSecondary)
+                    Text(L10n.flowPurposeFolder(model.purposeFolderPreview))
+                        .font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.textSecondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 48).padding(.top, 24)
+            FlowFooter { EmptyView() } trailing: {
+                Button(L10n.flowPurposeContinue) { model.submitPurpose() }
+                    .buttonStyle(PrimaryButtonStyle()).disabled(!model.canSubmitPurpose).keyboardShortcut(.defaultAction)
+            }
+        }
+        .onAppear { focused = true }
     }
 }
 

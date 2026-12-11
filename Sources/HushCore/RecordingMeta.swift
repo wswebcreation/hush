@@ -26,22 +26,31 @@ public struct RecordingMeta: Codable, Equatable, Sendable {
     public var appVersion: String
     /// Tokens and estimated cost of the last notes request. Nil for older recordings or when notes were skipped.
     public var notesUsage: NotesUsage?
+    /// What the meeting was about, asked when the recording stops. Nil for older recordings and until it is filled in.
+    public var purpose: String?
 
     public init(
         id: UUID = UUID(), start: Date, end: Date? = nil, durationSeconds: Double = 0,
         micDevice: String = "", systemAudioCaptured: Bool = true, participants: [String] = [],
         transcriptStatus: TranscriptStatus = .none, notesProvider: NotesProviderKind? = nil,
         notesStatus: NotesStatus = .none, audioDeleted: Bool = false, appVersion: String = "1.0",
-        notesUsage: NotesUsage? = nil
+        notesUsage: NotesUsage? = nil, purpose: String? = nil
     ) {
         self.id = id; self.start = start; self.end = end; self.durationSeconds = durationSeconds
         self.micDevice = micDevice; self.systemAudioCaptured = systemAudioCaptured
         self.participants = participants; self.transcriptStatus = transcriptStatus
         self.notesProvider = notesProvider; self.notesStatus = notesStatus
         self.audioDeleted = audioDeleted; self.appVersion = appVersion; self.notesUsage = notesUsage
+        self.purpose = purpose
     }
 
     public var isUnfinished: Bool { end == nil }
+
+    /// The trimmed purpose, or nil when none was given.
+    public var purposeText: String? {
+        let t = purpose?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return t.isEmpty ? nil : t
+    }
 
     static func makeEncoder() -> JSONEncoder {
         let e = JSONEncoder()

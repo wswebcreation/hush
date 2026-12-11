@@ -124,9 +124,10 @@ struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(model.format.timeRange(m.start, m.end).replacingOccurrences(of: " tot ", with: " tot "))
-                        .font(Theme.body).foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                    Text(model.format.duration(m.durationSeconds)).font(Theme.secondary)
+                    Text(m.purposeText ?? L10n.libNoPurpose)
+                        .font(Theme.body).lineLimit(1).truncationMode(.tail)
+                        .foregroundStyle(selected ? Color.white : (m.purposeText == nil ? Theme.textSecondary : Theme.textPrimary))
+                    Text("\(model.format.timeRange(m.start, m.end)) · \(model.format.duration(m.durationSeconds))").font(Theme.secondary)
                         .foregroundStyle(selected ? Theme.selectedDuration : Theme.textSecondary)
                 }
                 Spacer(minLength: 4)
@@ -212,10 +213,16 @@ struct RecordingDetail: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.format.longTitle(m.start, m.end)).font(Theme.title).foregroundStyle(Theme.textPrimary)
+                Text(m.purposeText ?? L10n.libNoPurpose).font(Theme.title)
+                    .foregroundStyle(m.purposeText == nil ? Theme.textSecondary : Theme.textPrimary)
+                Text(model.format.longTitle(m.start, m.end)).font(Theme.secondary).foregroundStyle(Theme.textSecondary)
                 Text(subtitle).font(Theme.secondary).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
+            if m.purposeText == nil {
+                // The purpose is required; the flow asks for it first and then continues where it left off.
+                Button(L10n.libSetPurpose) { model.openFlow(for: recording) }.buttonStyle(SecondaryButtonStyle())
+            }
             Button(L10n.libMakeNotes) { model.openFlow(for: recording, step: .notes) }
                 .buttonStyle(SecondaryButtonStyle()).disabled(!recording.hasTranscript)
             if recording.hasNotes {

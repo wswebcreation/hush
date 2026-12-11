@@ -274,7 +274,11 @@ final class AppModel: ObservableObject {
             model = FlowModel(recording: recording, app: self)
             flows[recording.id] = model
         }
-        if let step, model.flow.step != step, !model.isBusy { model.flow = PostRecordingFlow(step: step) }
+        if let step, !model.isBusy {
+            // Without a purpose the flow asks for it first and continues at the requested step afterwards.
+            if model.recording.meta.purposeText == nil { model.resumeStep = step }
+            else if model.flow.step != step { model.flow = PostRecordingFlow(step: step) }
+        }
         windows.showFlow(model: model, app: self)
         if model.flow.step == .transcribe, !model.isBusy, !model.flow.failed, recording.meta.transcriptStatus != .done {
             model.startTranscription()

@@ -18,7 +18,7 @@ import Foundation
     }
 
     @Test func folderNameUsesDotsInTime() {
-        #expect(f.folderName(date(2026, 10, 21, 14, 0)) == "2026-10-21 14.00")
+        #expect(f.folderName(date(2026, 10, 21, 14, 0)) == "2026-10-21-14.00")
     }
 
     @Test func groupLabels() {

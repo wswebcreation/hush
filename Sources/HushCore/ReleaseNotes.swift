@@ -10,6 +10,18 @@ public struct ReleaseEntry: Equatable, Sendable {
 public enum ReleaseNotes {
     /// Newest first. Add an entry here for every release; `Info.plist` must carry the same version.
     public static let entries: [ReleaseEntry] = [
+        ReleaseEntry(version: "1.2", notes: [
+            "Na het stoppen van een opname vraagt Hush eerst waar het gesprek over ging. Dat onderwerp is verplicht.",
+            "De map van de opname krijgt het onderwerp in de naam, zonder spaties, bijvoorbeeld 2026-12-11-14.30-sprint-review.",
+            "De notities en het Word-document beginnen met het onderwerp, met de datum eronder, en Claude of ChatGPT weten waar het gesprek over ging.",
+            "In Opnamen en in het menu zie je het onderwerp als titel, en je kunt erop zoeken.",
+            "Opnamen zonder onderwerp tonen Geen onderwerp; met Vul onderwerp in geef je het alsnog op.",
+        ]),
+        ReleaseEntry(version: "1.1.1", notes: [
+            "De microfoon wordt nu ook opgenomen als je geluid via een ander apparaat afspeelt, zoals AirPods.",
+            "Als je tijdens een opname van microfoon wisselt of hem loskoppelt, neemt Hush de nieuwe microfoon mee.",
+            "De timer en de duur kloppen ook als de microfoon even niets doorgeeft.",
+        ]),
         ReleaseEntry(version: "1.1", notes: [
             "Na het doorlopen van de eerste stappen laat een aanwijzing onder de menubalk zien waar Hush nu staat.",
             "Bij elke nieuwe versie zie je weer eerst de uitleg over Hush, daarna alle wijzigingen.",

@@ -133,3 +133,50 @@ import Foundation
         }
     }
 }
+
+@Suite struct PurposeFlowTests {
+    @Test func purposeIsTheFirstStep() {
+        var flow = PostRecordingFlow(step: .purpose)
+        #expect(flow.state(of: .purpose) == .current)
+        #expect(flow.state(of: .transcribe) == .upcoming)
+        #expect(!flow.canGoBack)
+        flow.purposeEntered(resumeAt: .transcribe)
+        #expect(flow.step == .transcribe)
+        #expect(flow.state(of: .purpose) == .completed)
+    }
+
+    @Test func purposeResumesAtRequestedStep() {
+        var flow = PostRecordingFlow(step: .purpose)
+        flow.purposeEntered(resumeAt: .notes)
+        #expect(flow.step == .notes)
+    }
+
+    @Test func purposeIsRequired() {
+        #expect(!PostRecordingFlow.isValidPurpose(""))
+        #expect(!PostRecordingFlow.isValidPurpose("   \n"))
+        #expect(PostRecordingFlow.isValidPurpose("Sprint review"))
+    }
+
+    @Test func notesHeaderUsesPurposeAndDate() {
+        let doc = PromptTemplate.notesDocument(body: "Tekst", name: "Wim", participants: ["Sanne"],
+                                               title: "Sprint review", date: "Dinsdag 21 oktober · 14:00 tot 14:45")
+        #expect(doc == "# Sprint review\n\n**Datum:** Dinsdag 21 oktober · 14:00 tot 14:45\n\n**Deelnemers:** Wim, Sanne\n\nTekst")
+    }
+
+    @Test func promptCarriesPurpose() {
+        let legend = PromptTemplate.speakerLegend(name: "Wim", participants: [], purpose: "Sprint review")
+        #expect(legend.hasPrefix("Onderwerp van het gesprek: Sprint review\n"))
+        #expect(PromptTemplate.fill("{onderwerp}", name: "", participants: [], transcript: "", purpose: "X") == "X")
+    }
+
+    @Test func notesServiceSendsPurpose() async throws {
+        let store = RecordingStore(root: makeTempDir(), trasher: RecordingTrasher(), format: amsterdamFormat())
+        var rec = try store.create(meta: RecordingMeta(start: date(2026, 10, 21, 14), end: date(2026, 10, 21, 14, 45)))
+        rec = try store.setPurpose(rec, "Sprint review")
+        try store.writeTranscript("[00:00:01] Jij: hoi", for: rec)
+        _ = try await NotesService(store: store).generate(for: rec, using: FakeProvider(kind: .claude, result: .success("N")),
+                                                          userName: "Wim", participants: [], template: "{transcript}",
+                                                          title: "Sprint review", date: "Dinsdag 21 oktober")
+        #expect(store.notesText(for: rec)?.hasPrefix("# Sprint review\n\n**Datum:** Dinsdag 21 oktober") == true)
+    }
+}

@@ -67,7 +67,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     func showFlow(model: FlowModel, app: AppModel) {
         if let w = flowWindows[model.recording.id] { present(w); return }
-        let w = makeWindow(FlowView(model: model), size: NSSize(width: 560, height: 520), title: L10n.flowWindow)
+        let w = makeWindow(FlowView(model: model), size: NSSize(width: 600, height: 520), title: L10n.flowWindow)
         flowWindows[model.recording.id] = w
         present(w)
     }

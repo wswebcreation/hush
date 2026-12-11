@@ -14,11 +14,13 @@ public enum PromptTemplate {
     {transcript}
     """
 
-    /// Fills `{naam}`, `{deelnemers}` and `{transcript}`. Substitution is single-pass, so a
+    /// Fills `{naam}`, `{deelnemers}`, `{onderwerp}` and `{transcript}`. Substitution is single-pass, so a
     /// transcript that happens to contain "{naam}" is never expanded.
-    public static func fill(_ template: String, name: String, participants: [String], transcript: String) -> String {
+    public static func fill(_ template: String, name: String, participants: [String], transcript: String,
+                            purpose: String = "") -> String {
         let values = [
             "{naam}": name,
+            "{onderwerp}": purpose,
             "{deelnemers}": participants.joined(separator: ", "),
             "{transcript}": transcript,
         ]
@@ -38,7 +40,9 @@ public enum PromptTemplate {
     }
 
     /// Explains the transcript labels to the model, so it can attribute statements to the named people.
-    public static func speakerLegend(name: String, participants: [String]) -> String {
+    /// The purpose goes first, so the model knows what the meeting was about even with a custom template.
+    public static func speakerLegend(name: String, participants: [String], purpose: String = "") -> String {
+        let topic = purpose.isEmpty ? "" : "Onderwerp van het gesprek: \(purpose)\n"
         let me = name.isEmpty ? "de gebruiker" : name
         var line = "Sprekers in dit transcript: \"Jij\" is \(me) (microfoon)"
         switch participants.count {
@@ -46,12 +50,15 @@ public enum PromptTemplate {
         case 1: line += "; \"Anderen\" is \(participants[0]) (systeemaudio)."
         default: line += "; \"Anderen\" zijn \(participants.joined(separator: ", ")) (systeemaudio, niet per persoon te onderscheiden)."
         }
-        return line + "\n\n"
+        return topic + line + "\n\n"
     }
 
-    /// The saved notities.md: a short header with who was there, then the model's text.
-    public static func notesDocument(body: String, name: String, participants: [String], title: String) -> String {
+    /// The saved notities.md: the title (the purpose, or the date), the date when the title is the purpose,
+    /// who was there, then the model's text.
+    public static func notesDocument(body: String, name: String, participants: [String], title: String,
+                                     date: String = "") -> String {
         var head = title.isEmpty ? "" : "# \(title)\n\n"
+        if !date.isEmpty, date != title { head += "**Datum:** \(date)\n\n" }
         let everyone = ([name] + participants).filter { !$0.isEmpty }
         if !everyone.isEmpty { head += "**Deelnemers:** \(everyone.joined(separator: ", "))\n\n" }
         return head + body

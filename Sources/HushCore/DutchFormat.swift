@@ -83,8 +83,27 @@ public struct DutchFormat: Sendable {
         return "\(max(Int((seconds / 60).rounded()), 1)) min"
     }
 
-    /// Folder name by start time: "2026-10-21 14.00"
-    public func folderName(_ start: Date) -> String { fixed(start, "yyyy-MM-dd HH.mm") }
+    /// Folder name by start time, without spaces: "2026-10-21-14.00"
+    public func folderName(_ start: Date) -> String { fixed(start, "yyyy-MM-dd-HH.mm") }
+
+    /// Folder name with the meeting's purpose: "2026-10-21-14.00-sprint-review". No purpose gives the date only.
+    public func folderName(_ start: Date, purpose: String?) -> String {
+        let slug = Self.slug(purpose ?? "")
+        return slug.isEmpty ? folderName(start) : "\(folderName(start))-\(slug)"
+    }
+
+    /// "Sprint review: Q4 / planning" → "sprint-review-q4-planning". Lower case, letters and digits only
+    /// (accents kept), everything else becomes a single "-", at most `maxLength` characters.
+    public static func slug(_ text: String, maxLength: Int = 60) -> String {
+        var out = ""
+        for ch in text.lowercased() {
+            if ch.isLetter || ch.isNumber { out.append(ch) }
+            else if !out.isEmpty, out.last != "-" { out.append("-") }
+        }
+        if out.count > maxLength { out = String(out.prefix(maxLength)) }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out
+    }
 
     /// "00:23:41"
     public static func clock(_ seconds: Double) -> String {

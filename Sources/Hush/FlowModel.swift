@@ -15,6 +15,9 @@ final class FlowModel: ObservableObject {
     @Published var transcript = ""
     @Published var choice: NotesChoice
     @Published var participants: [String]
+    @Published var purpose: String
+    /// Where the flow continues once the purpose is entered.
+    var resumeStep: FlowStep
     @Published var notes = ""
     @Published var deleteAudio: Bool
     @Published private(set) var isBusy = false
@@ -29,7 +32,11 @@ final class FlowModel: ObservableObject {
         self.recording = recording
         self.app = app
         let s = app.settings
-        flow = PostRecordingFlow(step: recording.meta.transcriptStatus == .done ? .review : .transcribe)
+        let start: FlowStep = recording.meta.transcriptStatus == .done ? .review : .transcribe
+        // The purpose is asked before anything else: the folder is renamed before transcription writes into it.
+        flow = PostRecordingFlow(step: recording.meta.purposeText == nil ? .purpose : start)
+        resumeStep = start
+        purpose = recording.meta.purposeText ?? ""
         choice = .provider(s.lastProvider)
         participants = recording.meta.participants
         deleteAudio = s.deleteAudioByDefault
@@ -38,11 +45,32 @@ final class FlowModel: ObservableObject {
 
     var store: RecordingStore { app.store }
     var segments: [TranscriptSegment] { Transcript.parse(transcript) }
-    var title: String { app.format.title(recording.meta.start, recording.meta.end) }
-    var longDateLine: String { app.format.title(recording.meta.start, recording.meta.end) }
+    /// The purpose once given, otherwise the date line.
+    var title: String { recording.meta.purposeText ?? dateLine }
+    var dateLine: String { app.format.title(recording.meta.start, recording.meta.end) }
+    var longDateLine: String { app.format.longTitle(recording.meta.start, recording.meta.end) }
     var transcriptUsable: Bool { store.hasUsableTranscript(recording) }
     var hasNotes: Bool { recording.meta.notesStatus == .done }
     var displayFolder: String { recording.folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
+
+    // MARK: Step 0 · purpose
+
+    var canSubmitPurpose: Bool { PostRecordingFlow.isValidPurpose(purpose) }
+    /// The folder name the purpose will produce, shown live under the field.
+    var purposeFolderPreview: String { app.format.folderName(recording.meta.start, purpose: purpose) }
+
+    func submitPurpose() {
+        guard canSubmitPurpose, !isBusy else { return }
+        do {
+            recording = try store.setPurpose(recording, purpose)
+        } catch {
+            log.error("saving purpose failed: \(String(describing: error))")
+            return
+        }
+        app.reloadRecordings()
+        flow.purposeEntered(resumeAt: resumeStep)
+        if flow.step == .transcribe, recording.meta.transcriptStatus != .done { startTranscription() }
+    }
 
     // MARK: Step 1 · transcribing
 
@@ -183,10 +211,11 @@ final class FlowModel: ObservableObject {
         let rec = recording
         let provider = app.notesProvider(for: kind)
         let service = NotesService(store: store)
-        let name = app.settings.userName, people = participants, template = app.settings.promptTemplate, title = self.title
+        let name = app.settings.userName, people = participants, template = app.settings.promptTemplate
+        let title = self.title, date = longDateLine
         task = Task { [weak self] in
             do {
-                let updated = try await service.generate(for: rec, using: provider, userName: name, participants: people, template: template, title: title)
+                let updated = try await service.generate(for: rec, using: provider, userName: name, participants: people, template: template, title: title, date: date)
                 let text = service.store.notesText(for: updated) ?? ""
                 try? DocxExporter.write(markdown: text, to: updated.notesDocxURL)
                 await MainActor.run {

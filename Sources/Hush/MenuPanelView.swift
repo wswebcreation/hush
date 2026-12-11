@@ -133,7 +133,8 @@ struct MenuPanelView: View {
     private func recentRow(_ r: Recording) -> some View {
         Button { close(); model.openInLibrary(r.id) } label: {
             HStack {
-                Text(model.format.title(r.meta.start, r.meta.end)).font(Theme.secondary).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Text(r.meta.purposeText.map { "\($0) · \(model.format.shortDate(r.meta.start))" } ?? model.format.title(r.meta.start, r.meta.end))
+                    .font(Theme.secondary).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 Spacer(minLength: 4)
                 if let badge = RecentBadge(for: r) {
                     switch badge.kind {

@@ -27,14 +27,14 @@ public struct RecordingStore: Sendable {
 
     private var fm: FileManager { .default }
 
-    /// Creates the folder (adding " 2", " 3"… if two recordings start in the same minute) and writes initial meta.
+    /// Creates the folder (adding "-2", "-3"… if two recordings start in the same minute) and writes initial meta.
     public func create(meta: RecordingMeta) throws -> Recording {
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let base = format.folderName(meta.start)
         var folder = root.appendingPathComponent(base)
         var n = 2
         while fm.fileExists(atPath: folder.path) {
-            folder = root.appendingPathComponent("\(base) \(n)")
+            folder = root.appendingPathComponent("\(base)-\(n)")
             n += 1
         }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -90,6 +90,26 @@ public struct RecordingStore: Sendable {
         try Data(text.utf8).write(to: r.notesURL, options: .atomic)
     }
 
+    /// Saves the purpose and renames the folder to "<date>-<purpose-slug>" (adding "-2", "-3"… on a clash).
+    /// Never call this while files are being written into the folder. If the rename fails, the purpose is
+    /// still saved in meta.json and the folder keeps its old name.
+    public func setPurpose(_ r: Recording, _ purpose: String) throws -> Recording {
+        var rec = r
+        rec.meta.purpose = purpose.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = format.folderName(rec.meta.start, purpose: rec.meta.purpose)
+        if base != r.folder.lastPathComponent {
+            var target = root.appendingPathComponent(base)
+            var n = 2
+            while fm.fileExists(atPath: target.path) {
+                target = root.appendingPathComponent("\(base)-\(n)")
+                n += 1
+            }
+            if (try? fm.moveItem(at: r.folder, to: target)) != nil { rec.folder = target }
+        }
+        try save(rec)
+        return rec
+    }
+
     /// Fail-safe rule: audio is only removed when a non-empty transcript is on disk, and goes to the Trash.
     public func deleteAudio(of r: Recording) throws -> Recording {
         guard hasUsableTranscript(r) else { throw StoreError.transcriptMissing }
@@ -105,12 +125,13 @@ public struct RecordingStore: Sendable {
         try trasher.trash(r.folder)
     }
 
-    /// Search titles (Dutch date strings) and transcript text.
+    /// Search purpose, titles (Dutch date strings), participants and transcript text.
     public func search(_ recordings: [Recording], query: String) -> [Recording] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if q.isEmpty { return recordings }
         return recordings.filter { r in
             let title = format.title(r.meta.start, r.meta.end) + " " + format.longTitle(r.meta.start, r.meta.end)
+            if Transcript.matches(r.meta.purpose ?? "", query: q) { return true }
             if Transcript.matches(title, query: q) { return true }
             if Transcript.matches(r.meta.participants.joined(separator: " "), query: q) { return true }
             return Transcript.matches(transcriptText(for: r) ?? "", query: q)

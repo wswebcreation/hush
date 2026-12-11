@@ -1,10 +1,11 @@
 import Foundation
 
 public enum FlowStep: Int, CaseIterable, Sendable {
-    case transcribe, review, notes, generate, finish
+    case purpose, transcribe, review, notes, generate, finish
 
     public var label: String {
         switch self {
+        case .purpose: L10n.stepPurpose
         case .transcribe: L10n.stepTranscribe
         case .review: L10n.stepReview
         case .notes: L10n.stepNotes
@@ -41,6 +42,17 @@ public struct PostRecordingFlow: Equatable, Sendable {
     public mutating func back() {
         guard canGoBack else { return }
         step = FlowStep(rawValue: step.rawValue - 1)!
+    }
+
+    /// The purpose is required: whitespace alone does not count.
+    public static func isValidPurpose(_ text: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// After the purpose is saved, continue where the flow was headed (transcribing for a fresh recording).
+    public mutating func purposeEntered(resumeAt next: FlowStep) {
+        failed = false
+        step = next == .purpose ? .transcribe : next
     }
 
     public mutating func transcriptionFinished() { failed = false; step = .review }
@@ -105,15 +117,18 @@ public struct NotesService: Sendable {
     public init(store: RecordingStore) { self.store = store }
 
     /// Builds the prompt from transcript text only (no paths or device names), calls the provider, writes notities.md.
+    /// `title` heads the notes (the purpose, or the date without one); `date` is shown under a purpose title.
     public func generate(for recording: Recording, using provider: NotesProvider, userName: String,
-                         participants: [String], template: String, title: String = "") async throws -> Recording {
+                         participants: [String], template: String, title: String = "", date: String = "") async throws -> Recording {
         guard let transcript = store.transcriptText(for: recording), !transcript.isEmpty else { throw StoreError.transcriptMissing }
-        let legend = PromptTemplate.speakerLegend(name: userName, participants: participants)
-        let prompt = PromptTemplate.fill(template, name: userName, participants: participants, transcript: legend + transcript)
+        let purpose = recording.meta.purposeText ?? ""
+        let legend = PromptTemplate.speakerLegend(name: userName, participants: participants, purpose: purpose)
+        let prompt = PromptTemplate.fill(template, name: userName, participants: participants, transcript: legend + transcript,
+                                         purpose: purpose)
         do {
             let result = try await provider.generate(prompt: prompt)
             try store.writeNotes(PromptTemplate.notesDocument(body: result.text, name: userName, participants: participants,
-                                                              title: title), for: recording)
+                                                              title: title, date: date), for: recording)
             return try store.update(recording) {
                 $0.notesStatus = .done; $0.notesProvider = provider.kind; $0.participants = participants
                 $0.notesUsage = result.usage

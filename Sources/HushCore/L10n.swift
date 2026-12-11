@@ -25,11 +25,19 @@ public enum L10n {
 
     // Flow
     public static let flowWindow = "Hush"
+    public static let stepPurpose = "Onderwerp"
     public static let stepTranscribe = "Transcriberen"
     public static let stepReview = "Controleren"
     public static let stepNotes = "Notities"
     public static let stepGenerate = "Genereren"
     public static let stepFinish = "Afronden"
+    public static let flowPurposeTitle = "Waar ging dit gesprek over?"
+    public static let flowPurposeHint = "Het onderwerp komt in de mapnaam en bovenaan de notities, zodat je het gesprek later terugvindt."
+    public static let flowPurposePlaceholder = "Bijvoorbeeld: Sprint review team Alfa"
+    public static func flowPurposeFolder(_ name: String) -> String { "Map: \(name)" }
+    public static let flowPurposeContinue = "Ga verder"
+    public static let libNoPurpose = "Geen onderwerp"
+    public static let libSetPurpose = "Vul onderwerp in"
     public static func flowSources(_ duration: String) -> String { "\(duration) · Microfoon en systeemaudio" }
     public static let flowTranscribing = "Bezig met transcriberen…"
     public static func flowTimeLeft(_ t: String) -> String { "Nog ongeveer \(t)" }
@@ -132,7 +140,7 @@ public enum L10n {
     public static let setPasteClaudeKey = "Plak je Claude-sleutel"
     public static let setPasteOpenAIKey = "Plak je OpenAI-sleutel"
     public static let setPrompt = "Promptsjabloon"
-    public static let setVariables = "Variabelen: {naam}, {deelnemers}, {transcript}"
+    public static let setVariables = "Variabelen: {naam}, {deelnemers}, {onderwerp}, {transcript}"
     public static let setResetDefault = "Herstel standaard"
     public static let setKeysFooter = "API-sleutels worden bewaard in je sleutelhanger en zijn na het opslaan niet meer zichtbaar."
     public static let setKeyWorks = "Sleutel werkt"
